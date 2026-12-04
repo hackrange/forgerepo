@@ -402,10 +402,10 @@ var ADMIN = {
         {
           id: 'admin-auto-approve', title: 'Auto approve',
           summary: 'Let clean requests approve themselves, and keep anything risky for a person.',
-          keywords: ['auto approve', 'automatic approval', 'approve automatically', 'hands off', 'self approve', 'clamav', 'advisories', 'high', 'critical'],
+          keywords: ['auto approve', 'automatic approval', 'approve automatically', 'hands off', 'self approve', 'check box', 'tick box', 'clamav', 'advisories', 'high', 'critical'],
           blocks: [
             { t: 'p', text: 'Every request is checked as soon as it arrives: its files are downloaded, which caches them, scanned for malware, and looked up in the advisory feeds. On **Requests** each one says what the check found, like "checked: malware scan clean, no advisories", so you can decide at a glance.' },
-            { t: 'p', text: 'With **Auto approve** on, a request that passes is approved by itself. Switch it on or off on the **Dashboard**, under **Auto approve**. Only admins can change it, a reason is required, admins are emailed, and the change goes into the audit trail.' },
+            { t: 'p', text: 'With **Auto approve** on, a request that passes is approved by itself. Tick or clear the **Auto approve** box at the top of **Rules**, or use the button on the **Dashboard**, they are the same switch. Only admins can change it, a reason is required, admins are emailed, and the change goes into the audit trail.' },
             { t: 'table', head: ['The check finds', 'Auto approve does'], rows: [
               ['Every file scans clean for malware, and the worst advisory is below High', 'Approves it, pinned to the exact versions checked. The files are already cached.'],
               ['A High or Critical advisory', 'Leaves it in Requests for a person, naming the advisories.'],

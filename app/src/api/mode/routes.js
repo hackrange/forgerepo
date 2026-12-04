@@ -34,6 +34,15 @@ router.put(
   })
 );
 
+// the Rules page shows the tick box to anyone who can read rules, only an admin gets to flip it
+router.get(
+  '/auto-approve',
+  auth.requirePerm('rules:read'),
+  wrap(async (req, res) => {
+    res.json({ ...require('../../services/auto-approve').describe(), canChange: auth.can(req.user, 'settings:write') });
+  })
+);
+
 // auto approve takes a person out of the loop, so only an admin switches it, either way
 router.put(
   '/auto-approve',

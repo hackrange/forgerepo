@@ -4,7 +4,7 @@
 import { state } from './state.js';
 import { ecoHints, ecoName, ecoPkg, ecoSelect } from './ecosystems.js';
 import { h, link } from './dom.js';
-import { can, clear, modal, notice, pager, table } from './ui.js';
+import { can, clear, modal, notice, pager, table, when } from './ui.js';
 import { api, download } from './api.js';
 import { section } from './frame.js';
 import { route } from './routing.js';
@@ -188,6 +188,44 @@ function scopeLists() {
   ]).then(function (r) { return { applications: r[0], environments: r[1] }; });
 }
 
+// the same switch as the Dashboard's, as a tick box where the whitelist lives. admins tick, the rest just read it
+function autoApproveBox(a) {
+  var box = h('input', { type: 'checkbox', id: 'auto-approve-box' });
+  box.checked = !!a.on;
+  if (!a.canChange) {
+    box.setAttribute('disabled', 'disabled');
+    box.setAttribute('title', 'only an admin can change this');
+  }
+  box.addEventListener('change', function () {
+    var want = box.checked;
+    var why = prompt((want
+      ? 'Turn auto approve on?\n\nA request is approved by itself when every file scans clean for malware (ClamAV and ' +
+        'any other scanner switched on) and nothing High or Critical is known about it. It is pinned to the exact ' +
+        'versions checked. Anything else waits in Requests.'
+      : 'Turn auto approve off?\n\nEvery request waits for a person again.') +
+      '\n\nWhy? It goes to the admins and into the audit trail.', '');
+    if (why === null || !why.trim()) {
+      box.checked = !want;
+      if (why !== null) alert('Say why.');
+      return;
+    }
+    api('PUT', '/auto-approve', { on: want, reason: why.trim() })
+      .then(function () { route(); })
+      .catch(function (e) { box.checked = !want; alert(e.message); });
+  });
+  return h('fieldset', null, [
+    h('legend', null, ['Auto approve']),
+    h('label', { for: 'auto-approve-box' }, [box, ' Auto approve requests that come back clean']),
+    h('p', { class: 'hint' }, [
+      'Ticked, a request for a package that is not on the whitelist is approved by itself when every file scans clean ' +
+      'for malware (ClamAV and any other scanner switched on) and no High or Critical advisory is known. The allow rule ' +
+      'is pinned to the exact versions checked. Anything flagged, unanswered or still cooling off waits in Requests for a person.'
+    ]),
+    a.by ? h('p', { class: 'hint' }, ['Switched ' + (a.on ? 'on' : 'off') + ' ' + when(a.at) +
+      ', by ' + a.by + ': ' + a.reason]) : null
+  ]);
+}
+
 function viewRules(body) {
   // only offer a type choice when there's more than one, and let go of a stale pick instead of hiding the list
   var types = state.ecosystems || [];
@@ -197,7 +235,9 @@ function viewRules(body) {
   }
   var query = '?page=' + rulesPage + '&limit=' + rulesLimit + rulesQuery();
 
-  return Promise.all([api('GET', '/rules' + query), scopeLists()]).then(function (res) {
+  // the tick box is a nice to have, the list still draws without it
+  var auto = api('GET', '/auto-approve').catch(function () { return null; });
+  return Promise.all([api('GET', '/rules' + query), scopeLists(), auto]).then(function (res) {
     var d = res[0];
     var scopes = res[1];
     section(body, 'Rules',
@@ -206,6 +246,7 @@ function viewRules(body) {
       'With nothing matching, ' + (state.policyMode === 'whitelist' ? 'the package is blocked.' : 'the package is allowed.'));
 
     if (can('rules:write')) body.appendChild(ruleForm(types, scopes));
+    if (res[2]) body.appendChild(autoApproveBox(res[2]));
 
     var typePick = ecoSelect(types, { all: 'All', value: rulesFilter.ecosystem });
     var search = h('input', { type: 'text', value: rulesFilter.q, placeholder: 'name, note or version' });

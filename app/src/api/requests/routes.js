@@ -107,7 +107,7 @@ router.post(
     const reason = required(req.body.reason, 1000, 'reason');
     const type = toolsType(ruleEcosystem(req.body.ecosystem, { mustBeOn: true }));
     const { created, bumped, skipped } = await requests.askMany(actorOf(req), { type, items, reason });
-    res.json({ ok: true, created, bumped, skipped });
+    res.json({ ok: true, created, bumped, skipped, note: created || bumped ? require('../../services/auto-approve').waitNote(type.id) : '' });
   })
 );
 

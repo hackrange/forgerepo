@@ -43,8 +43,24 @@ async function publishedVersions(type, name) {
   return { versions, npmTimes, pyFiles };
 }
 
+// ask the advisory feed about the versions no rule covers, the box only knows the ones somebody already pulled.
+// false = no full answer, and then nothing gets called clean
+async function askFeed(type, name, list) {
+  const open = list.filter((c) => c.unruled && !c.advisory);
+  if (!open.length) return true;
+  const scan = await require('../cvescan').scanPairs(open.map((c) => ({ ecosystem: type.id, name, version: c.version })), { max: 300 });
+  if (scan.asked < open.length || scan.incomplete) return false;
+  for (const c of open) {
+    const hit = scan.found.get(type.id === 'npm' ? `${name}@${c.version}` : `${type.id}:${name}@${c.version}`);
+    if (!hit) continue;
+    c.advisory = String(hit.severity || 'unknown').toLowerCase();
+    c.reasons.push(`${c.advisory} advisory${hit.cves ? ` (${String(hit.cves).split(', ').slice(0, 3).join(', ')})` : ''}`);
+  }
+  return true;
+}
+
 // type is a tools-type, preview is a checked scope
-async function candidates(type, name, preview) {
+async function candidates(type, name, preview, options = {}) {
   if (type.walks === false) fail(400, 'an image has no list of versions to choose from here, only the tags somebody pulled');
   const published = await publishedVersions(type, name);
   const { npmTimes, pyFiles } = published;
@@ -119,10 +135,23 @@ async function candidates(type, name, preview) {
         reasons.push(why);
       }
     }
-    list.push({ version, status, offered: status === 'approved', reasons });
+    list.push({
+      version, status, offered: status === 'approved', reasons,
+      denied: Boolean(verdict.rule && verdict.rule.kind === 'deny'),
+      unruled: !verdict.allowed && !verdict.rule,
+      advisory: finding ? String(finding.severity || 'unknown').toLowerCase() : null
+    });
+  }
+
+  const feedAnswered = options.feed ? await askFeed(type, name, list) : false;
+  for (const c of list) {
+    // askable = no rule names it either way, the feed answered and knows nothing bad, and quarantine didn't reject it
+    c.requestable = feedAnswered && c.unruled && !c.advisory && !c.reasons.includes('rejected in quarantine');
+    delete c.unruled;
   }
 
   return {
+    feedAnswered,
     ecosystem: type.id, name, total, shown: list.length, safeResolution: on,
     threshold: resolution.threshold(), quarantineMode: quarantine.mode(), cooloffHours: cooloff.enabled() ? cooloff.hours() : 0,
     scope: preview.names, candidates: list

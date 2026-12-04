@@ -840,11 +840,13 @@ var DEVELOPER = {
         {
           id: 'check', title: 'Check before you install',
           summary: 'See what the rules say about a version, and everything it pulls in.',
-          keywords: ['check package', 'check it', 'dependency tree', 'walk the tree', 'transitive', 'dependencies', 'what will be blocked', 'preview'],
+          keywords: ['check package', 'check it', 'dependency tree', 'walk the tree', 'transitive', 'dependencies', 'what will be blocked', 'preview', 'show every version', 'select versions', 'multiple versions', 'tick', 'no advisories'],
           needs: ['tools:resolve'],
           blocks: [
             { t: 'p', text: 'Open **Check a package**. Under **Single package**, type a name and version and click **Check it**.' },
             { t: 'shot', id: 'check-package' },
+            { t: 'h', text: 'Pick the versions to ask for' },
+            { t: 'p', text: 'Click **Show every version** to list what the registry publishes. A version that is not on the whitelist and has no known advisories gets a tick box. Tick as many as you need, or the box in the header for all of them, say why, and click **Request approval for ticked**. They go to **Requests** together. A version with an advisory or a deny rule cannot be ticked, and hovering over its box says why. This works for npm and PyPI.' },
             { t: 'h', text: 'The dependency tree' },
             { t: 'p', text: 'A package can pull in dozens of others. **Walk the tree** shows every one of them and whether the rules would block it. Do this before you add a new package, so you can ask for everything it needs in one go.' },
             { t: 'shot', id: 'dependency-tree-npm', caption: 'axios and the 29 packages it pulls in.' },

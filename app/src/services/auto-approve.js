@@ -1,7 +1,7 @@
 // Every request is checked as soon as it arrives: its files downloaded (so cached) and scanned for malware, and its
 // advisories looked up, so whoever decides sees the answer next to it. With Auto approve on, a request whose files all
 // scan clean and whose worst advisory is below High is approved by itself. Anything else waits for a person, with a
-// note saying why. Requested September 18, 2026. Auto approve is switched on the Dashboard, by admins only.
+// note saying why. Requested September 18, 2026. Auto approve is switched on Rules or the Dashboard, by admins only.
 // Author: Tim Rice
 
 const semver = require('semver');

@@ -2,7 +2,7 @@
 // Author: Tim Rice
 
 import { state } from './state.js';
-import { h } from './dom.js';
+import { h, link } from './dom.js';
 import { can, clear, notice, table } from './ui.js';
 import { api } from './api.js';
 import { section } from './frame.js';
@@ -69,14 +69,123 @@ function candidatesTable(d) {
     (d.total > d.shown ? 'Showing the newest ' + d.shown + ' of ' + d.total + ' versions.' : d.total + ' version(s).')
   ]));
   var cls = { approved: 'allow', blocked: 'deny', quarantined: 'deny', excluded: 'warn', cooling: 'warn' };
-  box.appendChild(table(['Version', 'Status', 'Why'], d.candidates.map(function (c) {
-    return [
+  var askable = d.canAsk ? d.candidates.filter(function (c) { return c.requestable; }) : [];
+  var picked = {};
+  var boxes = [];
+  var counter = h('span', { class: 'muted' }, ['none selected']);
+  function refreshCount() {
+    var n = Object.keys(picked).length;
+    counter.textContent = n ? n + ' of ' + askable.length + ' selected' : 'none selected';
+    selectAll.checked = boxes.length > 0 && boxes.every(function (b) { return b.checked; });
+  }
+  var selectAll = h('input', { type: 'checkbox', title: 'tick every version with no rule and no advisories' });
+  selectAll.addEventListener('change', function () {
+    boxes.forEach(function (b) {
+      b.checked = selectAll.checked;
+      if (selectAll.checked) picked[b.value] = true;
+      else delete picked[b.value];
+    });
+    refreshCount();
+  });
+  if (!askable.length) selectAll.setAttribute('disabled', 'disabled');
+
+  // why a row has no tick, said on hover so nobody has to guess
+  function whyNot(c) {
+    if (c.denied) return 'blacklisted by a deny rule';
+    if (c.status !== 'blocked') return 'a rule already covers this version, nothing to ask for';
+    if (c.advisory) return 'has a ' + c.advisory + ' advisory, pick a version without one';
+    if (!d.feedAnswered) return 'the advisory feed did not answer, so this version cannot be called clean right now';
+    return 'cannot be asked for from here';
+  }
+
+  var cols = ['Version', 'Status', 'Advisories', 'Why'];
+  if (d.canAsk) cols.unshift({ label: selectAll });
+  box.appendChild(table(cols, d.candidates.map(function (c) {
+    var row = [
       h('span', { class: 'mono' }, [c.version]),
       h('span', { class: cls[c.status] || null }, [c.status]),
+      c.advisory ? h('span', { class: c.advisory === 'critical' || c.advisory === 'high' ? 'deny' : 'warn' }, [c.advisory])
+        : h('span', { class: 'muted' }, [c.status === 'approved' || d.feedAnswered ? 'none' : 'not checked']),
       c.reasons.length ? c.reasons.join('; ') : h('span', { class: 'muted' }, ['-'])
     ];
+    if (!d.canAsk) return row;
+    var tick = h('input', { type: 'checkbox', value: c.version, 'aria-label': 'ask for ' + c.version });
+    if (c.requestable) {
+      boxes.push(tick);
+      tick.addEventListener('change', function () {
+        if (tick.checked) picked[c.version] = true;
+        else delete picked[c.version];
+        refreshCount();
+      });
+    } else {
+      tick.setAttribute('disabled', 'disabled');
+      tick.setAttribute('title', whyNot(c));
+    }
+    row.unshift(tick);
+    return row;
   })));
+
+  if (!d.canAsk) return box;
+  if (!askable.length) {
+    box.appendChild(h('p', { class: 'hint' }, [d.feedAnswered
+      ? 'Nothing to ask for here: every version shown is either on the whitelist already, blacklisted, or has a known advisory.'
+      : 'The advisory feed did not answer just now, so no version can be called clean. Try again in a minute, or ask on the Requests page.']));
+    return box;
+  }
+
+  var reason = h('input', { type: 'text', placeholder: 'why this project needs them' });
+  var said = h('div', null, []);
+  box.appendChild(h('fieldset', null, [
+    h('legend', null, ['Ask for the ticked versions to be approved']),
+    h('p', { class: 'hint' }, [
+      askable.length + ' version(s) here are not on the whitelist and have no known advisories. Tick the ones you need, ' +
+      'as many as you like, and they go to Requests together. Versions with an advisory or a deny rule cannot be ticked.'
+    ]),
+    h('label', null, ['Reason']), reason,
+    counter,
+    h('div', null, [
+      h('button', {
+        type: 'button',
+        onclick: function () {
+          var versions = d.candidates.filter(function (c) { return picked[c.version]; }).map(function (c) { return c.version; });
+          if (!versions.length) return alert('Tick a version or two first.');
+          if (versions.length > MAX_ASK) return alert('That is ' + versions.length + ' versions, ask for ' + MAX_ASK + ' at a time.');
+          if (!reason.value.trim()) return alert('Say why you need them, the approver has to go on something.');
+          api('POST', '/requests/bulk', { ecosystem: d.ecosystem, items: versionAsks(d.ecosystem, d.name, versions), reason: reason.value.trim() })
+            .then(function (r) {
+              clear(said);
+              var msg = 'Asked for ' + versions.length + ' version(s) of ' + d.name +
+                (r.bumped && !r.created ? ', you already had a request open for them and it was bumped' : '') + '. ' + (r.note || '');
+              if (r.skipped.length) {
+                msg += ' Left out: ' + r.skipped.slice(0, 5).map(function (x) { return x.error; }).join('; ') + '.';
+              }
+              said.appendChild(notice(msg, r.created || r.bumped ? 'ok' : 'info'));
+              said.appendChild(h('p', { class: 'hint' }, [link('See it on the Requests page', function () { window.location.hash = '#requests'; })]));
+            })
+            .catch(function (e) { clear(said); said.appendChild(notice(e.message, 'err')); });
+        }
+      }, ['Request approval for ticked'])
+    ]),
+    said
+  ]));
   return box;
+}
+
+var MAX_ASK = 40;
+// a range tops out at 128 characters, so a long list goes up as a few requests rather than one that bounces
+function versionAsks(ecosystem, name, versions) {
+  var items = [];
+  var line = '';
+  versions.forEach(function (v) {
+    var pin = ecosystem === 'pypi' ? '==' + v : v;
+    var next = line ? line + ' || ' + pin : pin;
+    if (line && next.length > 120) {
+      items.push({ name: name, version_range: line });
+      line = pin;
+    } else line = next;
+  });
+  if (line) items.push({ name: name, version_range: line });
+  return items;
 }
 
 function viewTools(body) {
