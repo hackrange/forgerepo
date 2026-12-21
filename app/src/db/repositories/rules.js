@@ -55,7 +55,7 @@ async function upsertMany(columns, rows, onDuplicate, q = db.query) {
 const RANGEY = `(REPLACE(REPLACE(REPLACE(version_range, '==', ''), '[', ''), ']', '') REGEXP '[<>=^~*,!()]'
   OR version_range REGEXP '(^|[ .|])[xX]($|[ .|])')`;
 
-// filters arrive already checked. search is a LIKE term, application and environment are 'none' or an id
+// filters arrive already checked. search is a LIKE term, exact is a name with maybe a version, application and environment are 'none' or an id
 function filterClause(f) {
   const where = [];
   const params = [];
@@ -92,7 +92,15 @@ function filterClause(f) {
       params.push(value);
     }
   }
-  if (f.search) {
+  if (f.exact) {
+    // ws@8.21.3: the rule for ws itself that names that version, not every package with ws in it.
+    // version is a regex the filter built and escaped
+    const one = f.exact.version ? '(pattern = ? AND version_range REGEXP ?)' : 'pattern = ?';
+    where.push(f.exact.loose ? `(${one} OR pattern LIKE ?)` : one);
+    params.push(f.exact.name);
+    if (f.exact.version) params.push(f.exact.version);
+    if (f.exact.loose) params.push(f.search);
+  } else if (f.search) {
     // the range too, so 4.17.21 finds every rule that names it
     where.push('(pattern LIKE ? OR note LIKE ? OR version_range LIKE ?)');
     params.push(f.search, f.search, f.search);

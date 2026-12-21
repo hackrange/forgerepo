@@ -249,7 +249,7 @@ function viewRules(body) {
     if (res[2]) body.appendChild(autoApproveBox(res[2]));
 
     var typePick = ecoSelect(types, { all: 'All', value: rulesFilter.ecosystem });
-    var search = h('input', { type: 'text', value: rulesFilter.q, placeholder: 'name, note or version' });
+    var search = h('input', { type: 'text', value: rulesFilter.q, placeholder: 'name, note, version, or ws@8.21.3' });
     var kind = h('select', null, [
       h('option', { value: '' }, ['both kinds']),
       h('option', { value: 'allow', selected: rulesFilter.kind === 'allow' }, ['allow only']),
@@ -311,6 +311,12 @@ function viewRules(body) {
       h('div', null, [h('label', null, ['Versions']), versionsFilter]),
       h('div', null, [h('label', null, ['Expiry']), expiryFilter]),
       h('div', null, [h('button', { type: 'submit' }, ['Filter'])])
+    ]));
+
+    body.appendChild(h('p', { class: 'hint' }, [
+      'Search looks inside names, notes and versions, so ws finds every name with ws in it. For one package type ',
+      h('code', null, ['ws@8.21.3']), ' to get the rule for ws that names 8.21.3, or ',
+      h('code', null, ['"ws"']), ' in quotes for ws alone at any version.'
     ]));
 
     // the combo people actually want: approved, but nothing on disk yet
