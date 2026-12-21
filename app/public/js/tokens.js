@@ -164,7 +164,16 @@ function viewTokens(body) {
       return select;
     }
 
-    body.appendChild(table(cols, d.tokens.map(function (t) {
+    var canDelete = can('tokens:delete:all');
+
+    // what the search box looks through, one lowercase line per token
+    function haystack(t) {
+      return [t.name, t.username, t.application, t.environment, t.email, t.prefix,
+        t.last_used_ip, t.revoked ? 'revoked' : 'live']
+        .filter(Boolean).join(' ').toLowerCase();
+    }
+
+    function rowFor(t) {
       // contact is the only thing worth changing, the token itself lives in someone's .npmrc
       var contact = t.revoked
         ? h('span', { class: 'muted' }, [t.email || ''])
@@ -184,14 +193,47 @@ function viewTokens(body) {
         t.expires_at ? when(t.expires_at) : 'never',
         t.last_used_at ? when(t.last_used_at) + ' from ' + (t.last_used_ip || '?') : 'never used',
         h('span', { class: t.revoked ? 'deny' : 'allow' }, [t.revoked ? 'revoked' : 'live']),
-        t.revoked ? '' : link('revoke', function () {
+        !t.revoked ? link('revoke', function () {
           if (!confirm('Revoke ' + t.name + '? Anything using it stops working straight away.')) return;
           api('DELETE', '/tokens/' + t.id).then(route).catch(function (e) { alert(e.message); });
-        }, 'deny')
+        }, 'deny') : canDelete ? link('delete', function () {
+          if (!confirm('Delete the revoked token ' + t.name + '? It leaves this list for good. The traffic log keeps its name.')) return;
+          api('DELETE', '/tokens/' + t.id + '/record').then(route).catch(function (e) { alert(e.message); });
+        }, 'deny') : ''
       ];
       if (all) row.splice(1, 0, t.username || '');
       return row;
-    })));
+    }
+
+    var search = h('input', {
+      type: 'search',
+      placeholder: all ? 'Search by name, owner, application, address, prefix, live or revoked' : 'Search by name, application, address, prefix, live or revoked'
+    });
+    var count = h('p', { class: 'hint' }, []);
+    var list = h('div', null, []);
+
+    function draw() {
+      // every word has to match somewhere, so "ci revoked" narrows instead of widening
+      var words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+      var shown = d.tokens.filter(function (t) {
+        var hay = haystack(t);
+        return words.every(function (w) { return hay.indexOf(w) !== -1; });
+      });
+      clear(list);
+      clear(count);
+      if (words.length) count.appendChild(document.createTextNode(shown.length + ' of ' + d.tokens.length + ' tokens'));
+      list.appendChild(words.length && !shown.length
+        ? h('p', { class: 'empty' }, ['No token matches that.'])
+        : table(cols, shown.map(rowFor)));
+    }
+
+    search.addEventListener('input', draw);
+    if (d.tokens.length) {
+      body.appendChild(h('div', null, [h('label', null, ['Find a token']), search]));
+      body.appendChild(count);
+    }
+    body.appendChild(list);
+    draw();
   });
 }
 

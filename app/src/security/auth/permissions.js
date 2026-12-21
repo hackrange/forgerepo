@@ -40,6 +40,7 @@ const ADMIN = [
   'users:write',
   'tokens:read:all',
   'tokens:revoke:all',
+  'tokens:delete:all',
   'audit:read',
   'logs:read',
   'cache:purge',

@@ -1,4 +1,4 @@
-// Registry tokens: minting, relabeling, revoking. a token is shown once and only its hash is kept.
+// Registry tokens: minting, relabeling, revoking, deleting. a token is shown once and only its hash is kept.
 // Author: Tim Rice
 
 const auth = require('../security/auth');
@@ -44,4 +44,11 @@ async function revoke(actor, row) {
     { before: { status: 'live' }, after: { status: 'revoked' } });
 }
 
-module.exports = { list, get, mint, relabel, revoke };
+// revoked first, same as API keys. nothing live ever gets deleted by a slip of the mouse
+async function remove(actor, row) {
+  if (!row.revoked || !(await tokens.remove(row.id))) fail(409, 'revoke the token first, then it can be deleted');
+  await audit(actor, 'token.delete', row.name, `id ${row.id}, user ${row.user_id}`,
+    { before: { status: 'revoked' }, after: { status: 'deleted' } });
+}
+
+module.exports = { list, get, mint, relabel, revoke, remove };

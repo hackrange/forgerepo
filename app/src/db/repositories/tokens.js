@@ -30,8 +30,8 @@ function list(ownerId) {
 
 function byId(id, ownerId) {
   return ownerId === null
-    ? db.one('SELECT id, name, user_id FROM tokens WHERE id = ?', [id])
-    : db.one('SELECT id, name, user_id FROM tokens WHERE id = ? AND user_id = ?', [id, ownerId]);
+    ? db.one('SELECT id, name, user_id, revoked FROM tokens WHERE id = ?', [id])
+    : db.one('SELECT id, name, user_id, revoked FROM tokens WHERE id = ? AND user_id = ?', [id, ownerId]);
 }
 
 // a live token by its hash, with its owner and label names. names not ids, they just get stamped on the traffic row
@@ -93,9 +93,20 @@ function revoke(id) {
   return db.query('UPDATE tokens SET revoked = 1 WHERE id = ?', [id]);
 }
 
+// only a revoked one goes, the WHERE says so again in case it raced. false = it was still live.
+// traffic rows keep the token name they copied, so the history stays readable
+function remove(id) {
+  return db.transaction(async (q) => {
+    const gone = await q('DELETE FROM tokens WHERE id = ? AND revoked = 1', [id]);
+    if (!gone.affectedRows) return false;
+    await q('DELETE FROM oci_bearers WHERE token_id = ?', [id]);
+    return true;
+  });
+}
+
 // a user's tokens that carry their own address, so a shared build token can point at its team
 function emailsFor(userId) {
   return db.query("SELECT name, email FROM tokens WHERE user_id = ? AND email IS NOT NULL AND email <> ''", [userId]);
 }
 
-module.exports = { list, byId, forRegistry, forBearer, touch, liveCount, create, update, revoke, emailsFor };
+module.exports = { list, byId, forRegistry, forBearer, touch, liveCount, create, update, revoke, remove, emailsFor };

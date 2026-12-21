@@ -286,13 +286,15 @@ var ADMIN = {
         },
         {
           id: 'admin-tokens', title: 'Managing every token',
-          summary: 'See every token, who owns it, where it is used, and revoke any of them.',
-          keywords: ['tokens', 'all tokens', 'revoke', 'owner', 'last used', 'expire', 'rotate', 'leaked token'],
+          summary: 'See every token, who owns it, where it is used, search them, revoke any of them and delete the revoked ones.',
+          keywords: ['tokens', 'all tokens', 'revoke', 'delete token', 'search tokens', 'find token', 'owner', 'last used', 'expire', 'rotate', 'leaked token'],
           blocks: [
             { t: 'p', text: 'As an admin, **Tokens** lists every token with its **Owner**, application, environment, contact address, first characters, expiry and when and where it was last used.' },
             { t: 'list', items: [
               'Change a token\'s application or environment in place. It only affects traffic from then on.',
               '**revoke** stops a token at once. Tokens are revoked one at a time.',
+              '**delete** takes a revoked token off the list for good. Only a revoked token can be deleted, and **Traffic** keeps its name.',
+              'The search box narrows the list by name, owner, application, environment, address, first characters, or **live** and **revoked**.',
               'Tokens can last up to 3650 days, or never expire with 0. Prefer short lived pipeline tokens.'
             ] },
             { t: 'warn', text: 'A leaked token: revoke it, then search **Traffic** for its name to see what it downloaded, and from which address.' }

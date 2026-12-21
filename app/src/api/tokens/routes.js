@@ -95,4 +95,15 @@ router.delete(
   })
 );
 
+// DELETE above only revokes. this takes a revoked one off the list for good, admins only
+router.delete(
+  '/tokens/:id/record',
+  auth.requirePerm('tokens:delete:all'),
+  wrap(async (req, res) => {
+    const row = await tokens.get(idParam(req.params.id), null);
+    await tokens.remove(actorOf(req), row);
+    res.json({ ok: true });
+  })
+);
+
 module.exports = router;
