@@ -184,11 +184,14 @@ done
 install_docker() {
     say "Installing docker"
 
+    # its own private folder. a fixed name in /tmp is a file somebody else can be waiting in
+    GET_DOCKER_DIR="$(mktemp -d)" || die "could not make a temporary folder"
+    GET_DOCKER="$GET_DOCKER_DIR/get-docker.sh"
     # official script, brings the compose plugin too
     if command -v curl >/dev/null 2>&1; then
-        curl -fsSL https://get.docker.com -o /tmp/get-docker.sh
+        curl -fsSL https://get.docker.com -o "$GET_DOCKER"
     elif command -v wget >/dev/null 2>&1; then
-        wget -qO /tmp/get-docker.sh https://get.docker.com
+        wget -qO "$GET_DOCKER" https://get.docker.com
     else
         if command -v apt-get >/dev/null 2>&1; then
             apt-get update -qq && apt-get install -y -qq curl ca-certificates
@@ -199,11 +202,11 @@ install_docker() {
         else
             die "no curl and no wget, and I do not recognize this package manager"
         fi
-        curl -fsSL https://get.docker.com -o /tmp/get-docker.sh
+        curl -fsSL https://get.docker.com -o "$GET_DOCKER"
     fi
 
-    sh /tmp/get-docker.sh >/dev/null 2>&1 || die "the docker install script failed, try running it by hand: sh /tmp/get-docker.sh"
-    rm -f /tmp/get-docker.sh
+    sh "$GET_DOCKER" >/dev/null 2>&1 || die "the docker install script failed, try running it by hand: sh $GET_DOCKER"
+    rm -rf "$GET_DOCKER_DIR"
     ok "docker installed"
 }
 
@@ -625,7 +628,8 @@ cd "$INSTALL_DIR"
 [ -f Dockerfile ] || die "no Dockerfile in $INSTALL_DIR, something went wrong"
 
 mkdir -p data/mysql data/cache data/backups
-chmod 700 data/mysql
+# dumps in backups hold everything the database does
+chmod 700 data/mysql data/backups
 ok "data directories ready"
 
 # passes the app's rules. no $ ` " ' \ or # so .env and shells stay happy
@@ -675,6 +679,8 @@ else
         NEW_CLAMAV_NAME="${CONTAINER_NAME}-clamav"
     fi
 
+    # private before the password goes in, not after
+    ( umask 077; touch .env ) && chmod 600 .env
     cat > .env <<ENVFILE
 # npm-repo settings for this server, written by setup.sh on $(date -u '+%Y-%m-%d %H:%M:%S UTC')
 # Keep this file private. It holds the first admin password.

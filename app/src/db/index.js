@@ -193,6 +193,9 @@ const DEFAULT_SETTINGS = {
   sso_role_groups: '',
   sso_role_sync: '1',
   sso_require_role_group: '0',
+  // off = an email match is taken as it always was. on = a provider that says the address was never verified
+  // does not get matched to an account by it
+  sso_require_verified_email: '0',
   oidc_groups_claim: 'groups',
 
   // where cached files live. s3 = this disk in front of a bucket (S3, or anything that speaks it)
@@ -228,7 +231,9 @@ function makeConfig() {
     connectionLimit: config.db.connectionLimit,
     queueLimit: 0,
     charset: 'utf8mb4_unicode_ci',
-    dateStrings: true
+    dateStrings: true,
+    // {a:1} as a value must never turn into `a` = 1. the driver stopped doing that, this keeps it stopped
+    stringifyObjects: true
   };
   // socket is the normal path, tcp is only for when someone points at an outside db
   if (config.db.host) {
@@ -247,6 +252,7 @@ async function connect() {
 
   // mariadb in the container might still be yawning, keep knocking
   const deadline = Date.now() + 120000;
+  let saidTls = false;
   for (;;) {
     try {
       const conn = await pool.getConnection();
@@ -255,6 +261,12 @@ async function connect() {
       return pool;
     } catch (err) {
       if (Date.now() > deadline) throw err;
+      // the driver's code for this says nothing about why. the usual why, since the name on the certificate is checked
+      if (!saidTls && /SSL|TLS|CERT|ALTNAME/i.test(`${err.code} ${err.message}`)) {
+        saidTls = true;
+        log.warn(`the database at ${config.db.host} would not agree on tls: ${err.message}. If its certificate is good but does not carry `
+          + 'that name (reached by ip, or by another name), set DB_SSL_VERIFY_IDENTITY=0');
+      }
       log.info('waiting for the database', err.code || err.message);
       await new Promise((r) => setTimeout(r, 2000));
     }

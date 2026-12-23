@@ -2646,6 +2646,11 @@ chain, which ships with the driver, so RDS needs no certificate file. MySQL 8
 authenticates with `caching_sha2_password` and is happier encrypted, so turn it
 on there whichever host it is.
 
+With `DB_SSL` on, the name on the database's certificate has to be the name in
+`DB_HOST`, not just a certificate signed by somebody trusted. A database reached
+by IP address, or by a name its certificate does not carry, fails to connect and
+the log says why: set `DB_SSL_VERIFY_IDENTITY=0` for that one.
+
 The boot log says which one it picked, and it is worth reading:
 
 ```

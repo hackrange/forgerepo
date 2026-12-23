@@ -21,15 +21,30 @@ const externalDb = !!(process.env.DB_HOST || '').trim();
 const creds = externalDb ? {} : (readCreds() || {});
 
 // DB_SSL=rds uses mysql2's bundled amazon CA. off by default, local is a unix socket
+// the driver checks the chain but not the NAME unless told to, so any certificate a trusted CA signed for anybody
+// would do. on by default now. DB_SSL_VERIFY_IDENTITY=0 is for a database reached by ip, or by a name its
+// certificate does not carry
+const flagOff = (name) => ['0', 'false', 'off', 'no'].includes(String(process.env[name] || '').trim().toLowerCase());
 function dbSsl() {
   const raw = String(process.env.DB_SSL || '').trim().toLowerCase();
   if (!raw || raw === '0' || raw === 'false' || raw === 'off' || raw === 'no') return null;
-  if (raw === 'rds' || raw === 'amazon rds') return 'Amazon RDS';
+  const verifyIdentity = !flagOff('DB_SSL_VERIFY_IDENTITY');
+  if (raw === 'rds' || raw === 'amazon rds') {
+    // the bundled amazon CAs, opened up so the name check can ride along. every RDS instance has a certificate
+    // from them, which is exactly why the name matters
+    try {
+      // by path: the driver's exports map does not offer this file by name
+      const profile = require(path.join(path.dirname(require.resolve('mysql2/package.json')), 'lib', 'constants', 'ssl_profiles.js'))['Amazon RDS'];
+      if (profile && profile.ca) return { ...profile, rejectUnauthorized: true, verifyIdentity };
+    } catch (err) { /* older or newer driver keeps them elsewhere, the name alone still works */ }
+    return 'Amazon RDS';
+  }
   if (process.env.DB_SSL_CA) {
-    return { ca: fs.readFileSync(process.env.DB_SSL_CA, 'utf8'), rejectUnauthorized: true };
+    return { ca: fs.readFileSync(process.env.DB_SSL_CA, 'utf8'), rejectUnauthorized: true, verifyIdentity };
   }
   // no CA named, still verified against the system store
-  return { rejectUnauthorized: !['0', 'false', 'off', 'no'].includes(String(process.env.DB_SSL_VERIFY || '').toLowerCase()) };
+  const rejectUnauthorized = !flagOff('DB_SSL_VERIFY');
+  return { rejectUnauthorized, verifyIdentity: rejectUnauthorized && verifyIdentity };
 }
 
 function trustProxyValue() {

@@ -62,7 +62,8 @@ function sslFor(value) {
   const raw = String(value || '').trim().toLowerCase();
   if (!raw || raw === '0' || raw === 'false' || raw === 'off') return undefined;
   if (raw === 'rds' || raw === 'amazon rds') return 'Amazon RDS';
-  return { rejectUnauthorized: true };
+  //the name on the certificate too, not just who signed it
+  return { rejectUnauthorized: true, verifyIdentity: true };
 }
 
 async function main() {

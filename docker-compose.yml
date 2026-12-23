@@ -10,6 +10,11 @@ services:
     container_name: ${CONTAINER_NAME:-npm-repo}
     restart: unless-stopped
 
+    # nothing in here gets to climb back up through a setuid binary. supervisor drops to mysql and forgerepo
+    # with plain syscalls, so it never notices
+    security_opt:
+      - no-new-privileges:true
+
     # time for the db to shut down cleanly, docker's 10s default then kills it rudely
     stop_grace_period: 2m
 
@@ -36,6 +41,7 @@ services:
       DB_SSL: ${DB_SSL:-}
       DB_SSL_CA: ${DB_SSL_CA:-}
       DB_SSL_VERIFY: ${DB_SSL_VERIFY:-1}
+      DB_SSL_VERIFY_IDENTITY: ${DB_SSL_VERIFY_IDENTITY:-1}
 
       MAX_IMPORT_MB: ${MAX_IMPORT_MB:-64}
       ADMIN_USER: ${ADMIN_USER:-admin}

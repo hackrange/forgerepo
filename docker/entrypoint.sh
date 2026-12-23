@@ -65,6 +65,8 @@ if [ ! -f "$CREDS_FILE" ]; then
     else
         GEN_PASS="$(head -c 32 /dev/urandom | base64 | tr -d '/+=' | head -c 32)"
     fi
+    # private from the first byte
+    ( umask 077; : > "$CREDS_FILE" )
     printf '{"host":"","socketPath":"%s","user":"%s","password":"%s","database":"%s"}\n' \
         "$SOCKET" "$DB_USER" "$GEN_PASS" "$DB_NAME" > "$CREDS_FILE"
     chmod 600 "$CREDS_FILE"
