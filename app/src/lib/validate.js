@@ -10,6 +10,8 @@ const { fail } = require('./errors');
  * @returns {number}
  */
 function idParam(value) {
+  // Number() alone takes 0x1, 1e3 and "1 " for an id. digits or bust
+  if (typeof value !== 'number' && !/^[0-9]{1,10}$/.test(String(value))) fail(400, 'that id is not valid');
   const n = Number(value);
   if (!Number.isInteger(n) || n < 1 || n > 4294967295) fail(400, 'that id is not valid');
   return n;
@@ -117,7 +119,8 @@ function oneOf(value, list, fallback) {
  */
 function sortClause(requested, allowed, fallback) {
   const key = String(requested || '').toLowerCase();
-  return allowed[key] || fallback;
+  //own keys only, sort=constructor is not a column
+  return (Object.hasOwn(allowed, key) && allowed[key]) || fallback;
 }
 
 /**

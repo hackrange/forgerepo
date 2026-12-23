@@ -109,6 +109,8 @@ async function parse(path) {
   } catch (err) {
     return null;
   }
+  // the checks read it trimmed and the database pads it, so "sha256:... " slipped between a kill and the file
+  if (rest !== rest.trim()) return null;
   const target = await named(m[1]);
   return target ? { ...target, kind: m[2], rest } : null;
 }

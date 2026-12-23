@@ -242,6 +242,9 @@ router.get(
     const name = type.name(typed);
     if (type.id === 'pypi' && version && !type.validVersion(version)) fail(400, 'that is not a version pip would understand');
     if (type.id === 'oci' && version && !type.validVersion(version)) fail(400, 'that is not an image tag or a sha256 digest');
+    // every look is a trip upstream for a name nobody approved. plenty for a person, not for a loop
+    const gate = await auth.rateLimit(`check:${req.user.id}`, 300, 10 * 60000);
+    if (!gate.ok) fail(429, 'that is a lot of lookups, wait a few minutes');
     const preview = await previewScope(req.query);
     // an image is judged the way a pull of it is: by tag, digest, what names it, and both of its Docker Hub names
     let verdict;

@@ -27,7 +27,8 @@ const PREFERENCE = { json: 3, html: 2, text: 1 };
 function negotiate(accept, format) {
   if (format !== undefined && format !== null && format !== '') {
     // + in a query string arrives as a space. put it back
-    return OFFERS[String(format).trim().toLowerCase().replace(/ /g, '+')] || null;
+    const asked = String(format).trim().toLowerCase().replace(/ /g, '+');
+    return Object.hasOwn(OFFERS, asked) ? OFFERS[asked] : null;
   }
   if (!accept || !String(accept).trim()) return 'text';
 
@@ -43,7 +44,7 @@ function negotiate(accept, format) {
     if (!(q > 0)) continue;
 
     let kinds = [];
-    if (OFFERS[type]) kinds = [OFFERS[type]];
+    if (Object.hasOwn(OFFERS, type)) kinds = [OFFERS[type]];
     else if (type === '*/*') kinds = ['text'];
     else if (type === 'text/*') kinds = ['text'];
     else if (type === 'application/*') kinds = ['json', 'html'];

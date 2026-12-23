@@ -3,6 +3,7 @@
 // values are always placeholders. column names only ever come from the allowlist below
 
 const db = require('../../db');
+const { sortClause } = require('../../lib/validate');
 const { CACHE_TYPES, CACHED_VERSIONS, CACHED_PIN_COUNT, PINNED_COUNT, FULLY_CACHED, VULN_COUNT, VULN_WORST, VULN_VERSIONS } = require('./rule-columns');
 
 const WRITABLE = new Set([
@@ -142,7 +143,7 @@ const LIST_COLUMNS = `id, ecosystem, pattern, kind, version_range, application_i
 
 async function page(filters, { sort, dir, limit, offset }) {
   const { clause, params } = filterClause(filters);
-  const order = SORTS[String(sort || '').toLowerCase()] || 'priority';
+  const order = sortClause(sort, SORTS, 'priority');
   const direction = dir === 'asc' ? 'ASC' : 'DESC';
   const rows = await db.query(
     `SELECT ${LIST_COLUMNS} FROM rules ${clause} ORDER BY ${order} ${direction}, pattern ASC LIMIT ? OFFSET ?`,

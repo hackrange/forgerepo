@@ -44,7 +44,9 @@ function versionOf(text) {
 function dependencies(text) {
   const out = [];
   const parts = text.split('- !ruby/object:Gem::Dependency').slice(1);
-  for (const part of parts.slice(0, MAX_DEPS)) {
+  for (const whole of parts.slice(0, MAX_DEPS)) {
+    // a real one is a few hundred characters. the lazy regex below must not get megabytes to wander in
+    const part = whole.slice(0, 4000);
     const name = scalar(part, '  name');
     if (!name) continue;
     const runtime = !/type: :development/.test(part);
@@ -71,7 +73,10 @@ function read(buf) {
   const platform = scalar(text, 'platform') || 'ruby';
   const licenses = ((/^licenses:\n((?:- .+\n)+)/m.exec(text) || [])[1] || '')
     .split('\n').map((l) => l.replace(/^- /, '').trim().replace(/^["']|["']$/g, '')).filter(Boolean);
-  const rubyLine = (/^required_ruby_version: [\s\S]*?requirements:\n\s+- - +"?([^"\n]+)"?\n\s+- !ruby\/object:Gem::Version\n\s+version: +(.+)/m.exec(text) || []);
+  //the first one, and a short stretch after it. same reason as the dependencies
+  const rubyAt = text.startsWith('required_ruby_version: ') ? 0 : text.indexOf('\nrequired_ruby_version: ') + 1;
+  const rubyText = rubyAt > 0 || text.startsWith('required_ruby_version: ') ? text.slice(rubyAt, rubyAt + 2000) : '';
+  const rubyLine = (/^required_ruby_version: [\s\S]*?requirements:\n\s+- - +"?([^"\n]+)"?\n\s+- !ruby\/object:Gem::Version\n\s+version: +(.+)/.exec(rubyText) || []);
   return {
     name,
     version,

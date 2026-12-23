@@ -815,6 +815,8 @@ function viewSettings(body) {
       'On and the groups decide the role every time somebody signs in, so a promotion made here by hand is undone at their next login. Off and the groups only set the role on the account they first make. The last admin left is never demoted either way.', 'check'));
     ssoBox.appendChild(field('sso_require_role_group', 'Refuse anybody no rule matches',
       'On and somebody the provider lets through, who is in none of the groups above, is turned away rather than let in on the default role. Only does anything while there is a mapping to match against. Worth knowing: if the provider stops sending the groups claim at all, this turns everybody away including you, and enable_local_login.sh on the server is the way back in.', 'check'));
+    ssoBox.appendChild(field('sso_require_verified_email', 'Only match accounts on a verified email address',
+      'On and a provider that says outright an address was never verified (email_verified: false) does not get matched to an existing account by that address. A provider that does not send the claim at all is taken to have verified it, which is what Azure and many Okta setups do. Off, the default, matches on the address either way. Turn it on when people can sign themselves up at your provider or change their own email there.', 'check'));
 
     if (writable) {
       var ssoOut = h('p', { class: 'hint' }, ['']);

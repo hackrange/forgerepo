@@ -43,6 +43,7 @@ function config() {
     roleGroups: db.settings.get('sso_role_groups') || '',
     roleSync: db.settings.getBool('sso_role_sync'),
     requireRoleGroup: db.settings.getBool('sso_require_role_group'),
+    requireVerifiedEmail: db.settings.getBool('sso_require_verified_email'),
     groupsClaim: db.settings.get('oidc_groups_claim') || 'groups'
   };
 }
@@ -419,6 +420,12 @@ async function anotherAdminExists(exceptId) {
   return (await users.otherActiveAdmins(exceptId)) > 0;
 }
 
+// said to be unverified, that is. missing counts as verified, and so does anything that is not a plain no
+function emailVerified(claims) {
+  const said = claims ? claims.email_verified : undefined;
+  return !(said === false || String(said).toLowerCase() === 'false');
+}
+
 // email first, it survives a login name change
 async function resolveUser(claims) {
   const settings = config();
@@ -433,9 +440,18 @@ async function resolveUser(claims) {
       throw new Error(`more than one account here has the email address ${email}, so it is not clear which is yours. Ask an admin to fix it.`);
     }
     user = matches[0] || null;
+    // the db compares accent blind, so admin@córp.com finds admin@corp.com. exact or it is not you
+    if (user && user.email != null && String(user.email).trim().toLowerCase() !== email) user = null;
+    // optional. a provider that never mentions email_verified is taken to have verified it (azure and okta often
+    // leave it out), only an outright false loses the match
+    if (user && settings.requireVerifiedEmail && !emailVerified(claims)) {
+      log.warn(`sso: ${email} matches the ${user.username} account, but the provider says the address is not verified, so it was not used`);
+      user = null;
+    }
   }
   if (!user) {
     user = await users.byUsernameForSso(username);
+    if (user && String(user.username).toLowerCase() !== String(username).toLowerCase()) user = null;
   }
 
   const mapping = parseRoleGroups(settings.roleGroups);

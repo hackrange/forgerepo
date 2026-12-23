@@ -15,6 +15,11 @@ async function hashPassword(plain) {
 }
 
 async function verifyPassword(plain, hash) {
+  // sso accounts carry random junk for a hash. bcrypt says no to that instantly, and the fast no names them
+  if (!/^\$2[aby]\$\d\d\$.{53}$/.test(String(hash))) {
+    await burnTime(plain);
+    return false;
+  }
   try {
     return await bcrypt.compare(plain, hash);
   } catch (err) {

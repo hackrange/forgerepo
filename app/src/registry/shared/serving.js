@@ -31,8 +31,10 @@ async function scanBeforeServe({ ecosystem, name, version, filename, artifactId 
 
 // a kill on the file's own sha256, checked on the bytes about to go out whatever name they came under.
 // catches a copy that only just arrived, before anything knew its hash
-async function killedFile(artifactId) {
-  if (!artifactId || !(await killswitch.anyHashKills())) return null;
+// sha256: for a file that was fetched to hand over and not kept, so there is no row to look its hash up in
+async function killedFile(artifactId, sha256) {
+  if ((!artifactId && !sha256) || !(await killswitch.anyHashKills())) return null;
+  if (!artifactId) return killswitch.checkHash(sha256);
   const row = await artifacts.byId(artifactId);
   return row ? killswitch.checkHash(row.sha256) : null;
 }

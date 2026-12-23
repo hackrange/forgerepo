@@ -37,7 +37,12 @@ router.get(
   '/cve/scan',
   auth.requirePerm('rules:read'),
   wrap(async (req, res) => {
-    res.json(await vulnerabilities.scanStatus());
+    const out = await vulnerabilities.scanStatus();
+    // raw error text names hosts and ports. whoever runs the job gets it, a viewer gets the count
+    if (out.job && Array.isArray(out.job.errors) && !auth.can(req.user, 'cache:purge')) {
+      out.job = { ...out.job, errors: out.job.errors.map(() => 'failed, an admin can see why') };
+    }
+    res.json(out);
   })
 );
 

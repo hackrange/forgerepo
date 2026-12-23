@@ -53,6 +53,11 @@ app.use((req, res, next) => {
     );
     res.set('cache-control', 'no-store');
   }
+  // the registry side hands out other people's bytes: poms, repomd.xml, manifests. xml can carry script, and a
+  // browser pointed at one would run it as this origin. clients ignore the header, browsers get a dead page
+  else if (!String(req.path).toLowerCase().startsWith('/_api')) {
+    res.set('content-security-policy', "default-src 'none'; frame-ancestors 'none'; sandbox");
+  }
   // everything behind a sign in, token secrets included: stored by nobody. a route with a reason to be cached sets its own later
   if (String(req.path).toLowerCase().startsWith('/_api')) res.set('cache-control', 'no-store');
   next();
@@ -97,8 +102,10 @@ app.use(async (req, res, next) => {
     if (key) {
       // throttled HARD, this is the only door in from an unknown address
       // and if the throttle can't count, no key gets tried
+      // per address first. one that's already shut out must not keep feeding the shared count, or one box
+      // with a loop closes the emergency door for the admin who needs it
       const perIp = await auth.rateLimit(`bgt:ip:${ip}`, 5, 15 * 60000, { failClosed: true });
-      const everyone = await auth.rateLimit('bgt:all', 60, 60 * 60000, { failClosed: true });
+      const everyone = perIp.ok ? await auth.rateLimit('bgt:all', 60, 60 * 60000, { failClosed: true }) : perIp;
       if (!perIp.ok || !everyone.ok) {
         await auth.audit(null, null, ip, 'breakglass.throttled', null, 'too many tries');
         return nothingHere(res);
@@ -284,6 +291,9 @@ async function main() {
         (config.db.ssl ? ' over tls' : ', no tls')
       : `database is the one in this container (${config.db.socketPath})`
   );
+  if (config.db.external && !config.db.ssl) {
+    log.warn('the database connection is not encrypted: passwords and everything stored cross the network in the clear. Set DB_SSL=1');
+  }
   // number/true = XFF believed from anyone, so the allow lists can be spoofed
   if (typeof config.trustProxy === 'number' || config.trustProxy === true) {
     log.warn(`TRUST_PROXY is ${config.trustProxy}: X-Forwarded-For is believed from anything that reaches port ${config.port}. `

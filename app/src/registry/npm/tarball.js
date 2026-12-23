@@ -109,8 +109,9 @@ async function serveTarball(req, res, name, filename) {
   try {
     const result = await upstream.getTarball(name, version, undefined, { serve: true });
 
-    const deadFile = await killedFile(result.artifactId);
+    const deadFile = await killedFile(result.artifactId, result.sha256);
     if (deadFile) {
+      if (result.temporary) require('fs').promises.unlink(result.file).catch(() => {});
       record(req, { package_name: name, version, action: 'deny', status: 403, reason: deadFile.reason, blocked_by: 'killswitch' });
       return refuse(res, req, name, version, { reason: deadFile.reason });
     }

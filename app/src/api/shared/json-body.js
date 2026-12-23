@@ -30,9 +30,41 @@ function fileSized(req) {
   return Boolean(perm && req.user && !req.user.mustChangePassword && can(req.user, perm));
 }
 
+// a file sized body is held whole in memory and parsed before the route's own rate limit gets a say. so they are
+// counted here: a couple per person and a handful for the box, or thirty at once is the whole heap
+const PER_USER = 2;
+const ALL_USERS = 6;
+const inFlight = new Map();
+let inFlightTotal = 0;
+
+function takeSlot(req, res) {
+  const who = req.user.id;
+  const mine = inFlight.get(who) || 0;
+  if (mine >= PER_USER || inFlightTotal >= ALL_USERS) return false;
+  inFlight.set(who, mine + 1);
+  inFlightTotal += 1;
+  let held = true;
+  const release = () => {
+    if (!held) return;
+    held = false;
+    inFlightTotal -= 1;
+    const left = (inFlight.get(who) || 1) - 1;
+    if (left > 0) inFlight.set(who, left);
+    else inFlight.delete(who);
+  };
+  res.on('finish', release);
+  res.on('close', release);
+  return true;
+}
+
 function jsonBody(req, res, next) {
   if (!req.session) return anonymousJson(req, res, next);
-  return (fileSized(req) ? fileSizedJson : signedInJson)(req, res, next);
+  if (!fileSized(req)) return signedInJson(req, res, next);
+  if (!takeSlot(req, res)) {
+    res.set('retry-after', '5');
+    return res.status(429).json({ error: 'too many files are being sent at once, wait for one to finish' });
+  }
+  return fileSizedJson(req, res, next);
 }
 
 module.exports = { jsonBody, fileSized, FILE_SIZED, SIGNED_IN_BYTES };

@@ -251,7 +251,7 @@ async function importConfig(actor, body) {
 
   if (wantAcl && Array.isArray(parsed.ip_acl)) {
     for (const item of parsed.ip_acl) {
-      const cidr = ipacl.normalizeCidr(item.cidr);
+      const cidr = ipacl.normalizeCidr(item && item.cidr);
       if (!cidr) {
         summary.errors.push({ cidr: item && item.cidr, error: 'not a valid network' });
         continue;

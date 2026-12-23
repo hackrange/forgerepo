@@ -342,7 +342,8 @@ async function filterPackument(name, doc, scope) {
   const tags = doc['dist-tags'] || {};
   const cleanTags = {};
   for (const [tag, version] of Object.entries(tags)) {
-    if (kept[version]) cleanTags[tag] = version;
+    //own, so a tag pointing at "constructor" points at nothing
+    if (Object.hasOwn(kept, version)) cleanTags[tag] = version;
   }
   //npm throws a tantrum without a latest tag, so hand it the newest one we kept
   if (!cleanTags.latest && sorted.length) cleanTags.latest = sorted[0];

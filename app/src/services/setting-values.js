@@ -127,6 +127,7 @@ const WRITABLE = new Set([
   'sso_role_groups',
   'sso_role_sync',
   'sso_require_role_group',
+  'sso_require_verified_email',
   'oidc_groups_claim',
   ...storageValues.KEYS
 ]);
@@ -425,6 +426,7 @@ async function checkValue(key, rawValue, ctx) {
     case 'sso_auto_create':
     case 'sso_role_sync':
     case 'sso_require_role_group':
+    case 'sso_require_verified_email':
       value = boolFlag(value, false) ? '1' : '0';
       break;
     case 'oidc_groups_claim':

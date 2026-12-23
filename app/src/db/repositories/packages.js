@@ -2,6 +2,7 @@
 // Author: Tim Rice
 
 const db = require('../../db');
+const { sortClause } = require('../../lib/validate');
 
 const SORTS = { name: 'p.name', hits: 'p.hits', last: 'p.last_access' };
 
@@ -9,7 +10,7 @@ const SORTS = { name: 'p.name', hits: 'p.hits', last: 'p.last_access' };
 async function page(search, { sort, dir, limit, offset }) {
   const clause = search ? 'WHERE p.name LIKE ?' : '';
   const params = search ? [search] : [];
-  const order = SORTS[String(sort || '').toLowerCase()] || 'p.last_access';
+  const order = sortClause(sort, SORTS, 'p.last_access');
   const direction = dir === 'asc' ? 'ASC' : 'DESC';
   const rows = await db.query(
     `SELECT p.name, p.hits, p.blocked_hits, p.first_seen, p.last_access,
@@ -135,7 +136,7 @@ const LAST_PULL = `(SELECT MAX(l.ts) FROM access_log l WHERE l.package_name = ar
 async function storedPage(ecosystem, search, { sort, dir, limit, offset }) {
   const where = search ? 'AND package_name LIKE ?' : '';
   const params = search ? [ecosystem, search] : [ecosystem];
-  const order = STORE_SORTS[String(sort || '').toLowerCase()] || 'last_access';
+  const order = sortClause(sort, STORE_SORTS, 'last_access');
   const direction = dir === 'asc' ? 'ASC' : 'DESC';
   const rows = await db.query(
     `SELECT package_name AS name, ${ecosystem === 'oci' ? PULLS : 'SUM(download_count)'} AS hits, MIN(first_seen) AS first_seen,

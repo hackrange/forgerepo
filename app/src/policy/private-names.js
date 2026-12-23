@@ -79,7 +79,9 @@ async function reservedBy(ecosystem, name) {
   if (!ECOSYSTEMS.includes(ecosystem) || !name) return null;
   const folded = fold(ecosystem, name);
   const rows = (await loaded()).get(ecosystem) || [];
-  return rows.find((r) => matches(r.pattern, folded)) || null;
+  // a maven reservation keeps the case it was typed in and the name arrives folded. compared folded, or com.Acme:*
+  // reserves nothing and the name walks off to the public repository
+  return rows.find((r) => matches(ecosystem === 'maven' ? r.pattern.toLowerCase() : r.pattern, folded)) || null;
 }
 
 async function isPrivate(ecosystem, name) {

@@ -163,11 +163,34 @@ function xmlText(s) {
   }).trim();
 }
 
+// every opening...closing span swapped for what the callback makes of its inside. an opening with no close ends the text
+function cutSpans(text, opening, closing, swap) {
+  let at = text.indexOf(opening);
+  if (at === -1) return text;
+  const out = [];
+  let from = 0;
+  while (at !== -1) {
+    out.push(text.slice(from, at));
+    const end = text.indexOf(closing, at + opening.length);
+    if (end === -1) return out.join('');
+    out.push(swap(text.slice(at + opening.length, end)));
+    from = end + closing.length;
+    at = text.indexOf(opening, from);
+  }
+  out.push(text.slice(from));
+  return out.join('');
+}
+
 function cyclonedxXml(text) {
   if (/<!DOCTYPE|<!ENTITY/i.test(text)) {
     return { kind: 'cyclonedx-xml', entries: [], error: 'the XML declares a DOCTYPE or entities, which a CycloneDX file never needs, so it was not read' };
   }
-  const body = text.replace(/<!--[\s\S]*?-->/g, '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (all, inner) => inner.replace(/</g, '&lt;'));
+  // comments out, CDATA turned to text, and nothing past the last > (no tag ends there). all with indexOf: the regexes
+  // this used to be went back over the rest of the file for every opening that never closed, so one upload of
+  // "<!--" a few million times was the box gone for hours
+  const uncommented = cutSpans(text, '<!--', '-->', () => '');
+  const plain = cutSpans(uncommented, '<![CDATA[', ']]>', (inner) => inner.replace(/</g, '&lt;'));
+  const body = plain.slice(0, plain.lastIndexOf('>') + 1);
   const entries = [];
   const stack = [];
   const open = [];

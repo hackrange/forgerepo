@@ -2,6 +2,7 @@
 // Author: Tim Rice
 
 const db = require('../../db');
+const { sortClause } = require('../../lib/validate');
 const { sevRank } = require('./severity');
 
 const FINDING_SORTS = { severity: 'sev_rank', package: 'package_name', first_seen: 'first_seen' };
@@ -65,7 +66,7 @@ function findingClause(f) {
 async function findingsPage(filters, { sort, dir, limit, offset }) {
   const { clause, params } = findingClause(filters);
   // sevRank, not the words
-  const order = FINDING_SORTS[String(sort || '').toLowerCase()] || 'sev_rank';
+  const order = sortClause(sort, FINDING_SORTS, 'sev_rank');
   const direction = dir === 'asc' ? 'ASC' : 'DESC';
   const rows = await db.query(
     `SELECT id, ecosystem, package_name, version, advisories, cves, severity, summary, fixed_in,

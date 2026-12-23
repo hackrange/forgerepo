@@ -277,6 +277,7 @@ var ADMIN = {
               '**What is accepted**: `both` keeps password sign in, `sso_only` turns it off. A half configured `sso_only` still allows passwords, so you cannot lock yourself out by accident.',
               '**Keep roles in step on every sign in** updates roles from groups each time, but never demotes the last admin.',
               '**Refuse anybody no rule matches** turns group mapping into an access list.',
+              '**Only match accounts on a verified email address** stops a provider that reports `email_verified: false` from matching an account by that address. A provider that does not send the claim is treated as verified. Off by default.',
               'People are matched to existing accounts by email first, then by username.'
             ] },
             { t: 'h', text: 'Locked out by SSO' },

@@ -55,7 +55,12 @@ router.get(
   '/rules/warm',
   auth.requirePerm('rules:read'),
   wrap(async (req, res) => {
-    res.json({ ok: true, job: warm.status(), limits: { maxTarballs: warm.MAX_TARBALLS } });
+    let job = warm.status();
+    //same as the cve scan, the why is for admins
+    if (job && Array.isArray(job.errors) && !auth.can(req.user, 'cache:purge')) {
+      job = { ...job, errors: job.errors.map(() => 'failed, an admin can see why') };
+    }
+    res.json({ ok: true, job, limits: { maxTarballs: warm.MAX_TARBALLS } });
   })
 );
 

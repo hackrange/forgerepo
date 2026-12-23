@@ -23,7 +23,8 @@ const expiry = require('./expiry');
 const router = express.Router();
 const PER_MINUTE = 300;
 
-const KINDS = { allow: 'allow', whitelist: 'allow', deny: 'deny', blacklist: 'deny' };
+//no prototype, so kind=constructor is just a wrong kind
+const KINDS = Object.assign(Object.create(null), { allow: 'allow', whitelist: 'allow', deny: 'deny', blacklist: 'deny' });
 
 // ---------------------------------------------------------------- the door
 

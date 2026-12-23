@@ -25,6 +25,8 @@ const RPM_NDB = ['var/lib/rpm/Packages.db', 'usr/lib/sysimage/rpm/Packages.db'];
 const NPM_PACKAGE = /(^|\/)node_modules\/(@[^/]+\/)?[^/@.][^/]*\/package\.json$/;
 const PY_METADATA = /(^|\/)(site|dist)-packages\/[^/]+\.(dist-info\/METADATA|egg-info\/PKG-INFO|egg-info)$/;
 const MAX_COMPONENTS = 50000;
+const MAX_HELD_BYTES = 768 * 1024 * 1024;
+const MAX_HELD_FILES = 200000;
 
 // how much of each file is worth keeping. 0 = not interesting
 function want(path) {
@@ -57,6 +59,11 @@ function removeBelow(files, dir) {
 function stacker() {
   const files = new Map();
   const notes = [];
+  // everything kept is held in memory until the image is done. sixty thousand one megabyte package.json files is a
+  // layer anyone can build, so there is a ceiling on the lot, not just on each
+  let held = 0;
+  let kept = 0;
+  let full = false;
   return {
     files,
     notes,
@@ -70,7 +77,13 @@ function stacker() {
           if (!data) {
             if (!RPM_NDB.includes(path)) notes.push(`${path} is ${info.size} bytes, more than is read`);
             added.set(path, { tooBig: true });
+          } else if (held + data.length > MAX_HELD_BYTES || kept >= MAX_HELD_FILES) {
+            if (!full) notes.push('the image has more package files than are read, the rest were left out of the inventory');
+            full = true;
+            added.set(path, { tooBig: true });
           } else {
+            held += data.length;
+            kept += 1;
             added.set(path, { data });
           }
         },

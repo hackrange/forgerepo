@@ -101,7 +101,7 @@ async function otherActiveAdmins(exceptId) {
 
 // emails aren't unique here, so two rows back tells the caller to refuse
 function byEmailForSso(email) {
-  return db.query('SELECT id, username, role, disabled FROM users WHERE LOWER(email) = ? ORDER BY id LIMIT 2', [email]);
+  return db.query('SELECT id, username, email, role, disabled FROM users WHERE LOWER(email) = ? ORDER BY id LIMIT 2', [email]);
 }
 
 function byUsernameForSso(username) {

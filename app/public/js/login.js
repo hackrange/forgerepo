@@ -54,9 +54,15 @@ function renderLogin(message, sso) {
 
   // provider reports errors via the hash, only way it can
   var hash = window.location.hash || '';
-  var failed = hash.indexOf('sso_error=') >= 0
-    ? decodeURIComponent(hash.slice(hash.indexOf('sso_error=') + 10).split('&')[0])
-    : null;
+  var failed = null;
+  if (hash.indexOf('sso_error=') >= 0) {
+    // anyone can put words in a link. a short sentence at most, and a bad % is not a reason to fall over
+    try {
+      failed = decodeURIComponent(hash.slice(hash.indexOf('sso_error=') + 10).split('&')[0]).replace(/[^\w .,:;'()@/-]/g, ' ').slice(0, 160);
+    } catch (e) {
+      failed = 'the provider sent back an error';
+    }
+  }
   if (failed) window.location.hash = '';
 
   var user = h('input', { type: 'text', id: 'u', autocomplete: 'username', autofocus: 'autofocus' });

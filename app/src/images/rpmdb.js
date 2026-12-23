@@ -84,9 +84,12 @@ async function readSqlite(buffer, workDir) {
     db = new sqlite.DatabaseSync(file, { readOnly: true, enableForeignKeyConstraints: false, allowExtension: false });
     db.exec('PRAGMA trusted_schema = OFF');
     db.exec('PRAGMA cell_size_check = ON');
-    const table = db.prepare("SELECT type FROM sqlite_master WHERE name = 'Packages'").get();
+    const table = db.prepare("SELECT type, sql FROM sqlite_master WHERE name = 'Packages'").get();
     if (!table || table.type !== 'table') throw new Error('it has no Packages table');
-    const rows = db.prepare(`SELECT blob FROM Packages LIMIT ${MAX_PACKAGES}`).all();
+    // rpm's table is two plain columns. a made up one can compute a gigabyte per row (a generated column, a virtual
+    // table), and this file came out of somebody's image
+    if (/\bvirtual\b|\bgenerated\b|\bas\s*\(/i.test(String(table.sql || ''))) throw new Error('its Packages table is not one rpm makes');
+    const rows = db.prepare(`SELECT blob FROM Packages WHERE typeof(blob) = 'blob' AND length(blob) <= 67108864 LIMIT ${MAX_PACKAGES}`).all();
     const out = [];
     for (const row of rows) {
       const raw = row.blob;

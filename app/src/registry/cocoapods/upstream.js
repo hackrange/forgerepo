@@ -158,7 +158,7 @@ function sourceOf(spec) {
     }
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return { refuse: `its source is a ${url.protocol} address, which this box does not fetch` };
     const named = typeof s.type === 'string' ? s.type.toLowerCase() : Object.keys(ARCHIVE_TYPES).find((k) => url.pathname.toLowerCase().endsWith(`.${k}`));
-    const ext = ARCHIVE_TYPES[named];
+    const ext = Object.hasOwn(ARCHIVE_TYPES, named || '') ? ARCHIVE_TYPES[named] : null;
     if (!ext) return { refuse: 'its source is a download this box can not tell the type of' };
     return { url: url.href, ext, sha256: typeof s.sha256 === 'string' ? s.sha256.toLowerCase() : null, sha1: typeof s.sha1 === 'string' ? s.sha1.toLowerCase() : null, flatten: s.flatten === true };
   }

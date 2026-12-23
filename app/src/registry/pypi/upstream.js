@@ -442,7 +442,7 @@ async function getFile(project, filename, version, options = {}) {
     const final = filePath(project, stored);
     const got = await download(registry, url, stored, hashes, final);
 
-    if (!keep) return { file: got.tmp, size: got.size, cacheHit: false, temporary: true };
+    if (!keep) return { file: got.tmp, size: got.size, sha256: got.sha256, cacheHit: false, temporary: true };
 
     // blob store, with the old path hard linked to it for the previous release
     let kept;

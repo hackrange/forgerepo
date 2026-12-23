@@ -90,7 +90,7 @@ async function serveFile(req, res) {
     return failed(req, res, err, { package_name: project, version });
   }
 
-  const deadFile = metadata ? null : await killedFile(got.artifactId);
+  const deadFile = metadata ? null : await killedFile(got.artifactId, got.sha256);
   if (deadFile) {
     if (got.temporary) require('fs').promises.unlink(got.file).catch(() => {});
     record(req, { package_name: project, version, action: 'deny', status: 403, reason: deadFile.reason, blocked_by: 'killswitch' });

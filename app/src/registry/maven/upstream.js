@@ -50,10 +50,20 @@ function texts(xml, tag) {
   const out = [];
   // tag is a literal from the callers below
   // nosemgrep: detect-non-literal-regexp
-  const re = new RegExp(`<${tag}>\\s*([^<>]{1,200}?)\\s*</${tag}>`, 'g');
+  // the text has to start on a real character. with \s* on both sides of a lazy group, an opening followed by a
+  // megabyte of spaces and no close was hours of backtracking, on the one thread everything shares
+  const re = new RegExp(`<${tag}>\\s*([^<>\\s][^<>]{0,199}?)\\s*</${tag}>`, 'g');
   let m;
   while ((m = re.exec(xml)) && out.length < MAX_VERSIONS) out.push(m[1]);
   return out;
+}
+
+// what sits between the first opening and the first close after it. indexOf, a lazy regex over a file of openings
+// and no close goes back over it once per opening
+function between(xml, opening, closing) {
+  const start = xml.indexOf(opening);
+  const end = start === -1 ? -1 : xml.indexOf(closing, start + opening.length);
+  return end === -1 ? '' : xml.slice(start + opening.length, end);
 }
 
 function parseMetadata(xml, name) {
@@ -63,8 +73,8 @@ function parseMetadata(xml, name) {
   if ((group && group !== c.groupId) || (artifact && artifact !== c.artifactId)) {
     throw httpError(502, `the repository answered ${name} with the metadata of ${group}:${artifact}`);
   }
-  const versioning = (/<versioning>([\s\S]*?)<\/versioning>/.exec(xml) || [])[1] || '';
-  const listed = (/<versions>([\s\S]*?)<\/versions>/.exec(versioning) || [])[1] || '';
+  const versioning = between(xml, '<versioning>', '</versioning>');
+  const listed = between(versioning, '<versions>', '</versions>');
   const versions = [...new Set(texts(listed, 'version').filter((v) => mavenVersion.valid(v) && !mavenVersion.isSnapshot(v)))];
   versions.sort(mavenVersion.compare);
   const lastUpdated = (texts(versioning, 'lastUpdated')[0] || '').replace(/\D/g, '').slice(0, 14);

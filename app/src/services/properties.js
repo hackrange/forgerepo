@@ -61,7 +61,7 @@ async function change(actor, target, body) {
     const k = checkKey(rawKey);
     set[k] = checkValue(rawValue, k);
   }
-  const remove = [...new Set(removeIn.map(checkKey))].filter((k) => !(k in set));
+  const remove = [...new Set(removeIn.map(checkKey))].filter((k) => !Object.hasOwn(set, k)); //own, or a key called constructor is always "in"
   if (!Object.keys(set).length && !remove.length) fail(400, 'nothing to change');
 
   const current = await repo.onTarget(target.ecosystem, target.name, target.version);

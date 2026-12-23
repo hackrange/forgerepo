@@ -3,7 +3,7 @@
 // recording and forgetting files lives in artifacts.js, this is only what the pages read
 
 const db = require('../../db');
-const { likeTerm } = require('../../lib/validate');
+const { likeTerm, sortClause } = require('../../lib/validate');
 
 const SORTS = {
   first: 'a.first_seen', last: 'a.last_access', downloads: 'a.download_count', name: 'a.package_name', size: 'a.size'
@@ -61,7 +61,7 @@ function filterClause(f) {
 
 async function page(filters, { sort, dir, limit, offset }) {
   const { clause, params } = filterClause(filters);
-  const order = SORTS[String(sort || '').toLowerCase()] || 'a.first_seen';
+  const order = sortClause(sort, SORTS, 'a.first_seen');
   const direction = dir === 'asc' ? 'ASC' : 'DESC';
   const rows = await db.query(
     `SELECT a.id, a.ecosystem, a.package_name, a.version, a.filename, a.sha256, a.size, a.upstream,

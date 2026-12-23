@@ -9,7 +9,7 @@ const { str, likeTerm, oneOf } = require('../../lib/validate');
 // a version as it can sit in a rule's range: on its own, in a list, after an operator or a v. 8.21.3 is not 8.21.30
 // and not 18.21.3. everything typed is escaped, * is the one wildcard and stops at the next version in the list
 function versionRegex(version) {
-  const body = version.replace(/[.+?^${}()|[\]\\-]/g, '\\$&').replace(/\*/g, '[^ ,|]*');
+  const body = version.replace(/\*+/g, '*').replace(/[.+?^${}()|[\]\\-]/g, '\\$&').replace(/\*/g, '[^ ,|]*');
   return `(^|[^0-9A-Za-z.-])v?${body}($|[^0-9A-Za-z.+-])`;
 }
 

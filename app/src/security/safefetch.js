@@ -24,6 +24,7 @@ function forbiddenV4(address) {
   if (a === 127) return true;                      // loopback, aka ourselves
   if (a === 169 && b === 254) return true;         // link local, where the metadata service hides
   if (address === '100.100.100.200') return true;  // alibaba's metadata service
+  if (address === '168.63.129.16') return true;    // azure's wireserver, a public looking address that is anything but
   if (a >= 224) return true;                       // multicast, reserved, broadcast
   return false;
 }
@@ -74,6 +75,8 @@ function forbiddenV6(address) {
   if ((g[0] & 0xff00) === 0xff00) return true;       // multicast
   // aws's metadata service over ipv6, fd00:ec2::254 in any spelling
   if (g[0] === 0xfd00 && g[1] === 0x0ec2 && g.slice(2, 7).every((n) => n === 0) && g[7] === 0x254) return true;
+  // and google's, fd20:ce::254
+  if (g[0] === 0xfd20 && g[1] === 0x00ce && g.slice(2, 7).every((n) => n === 0) && g[7] === 0x254) return true;
   return false;
 }
 
@@ -192,7 +195,7 @@ function once(url, headers, timeoutMs, maxBytes, streamMode, publicOnly, method,
       const status = res.statusCode;
       if (status >= 300 && status < 400 && res.headers.location) {
         res.resume();
-        return settle(resolve, { status, headers: res.headers, redirect: res.headers.location });
+        return settle(resolve, { status, headers: res.headers, redirect: res.headers.location, from: res.socket && res.socket.remoteAddress });
       }
 
       let stream = res;
@@ -303,12 +306,15 @@ async function request(input, options = {}) {
     if (!declared || Number(declared[1]) !== options.bodyLength) throw new Error('a streamed body needs a content-length that matches its length');
   }
 
+  // a private registry may send us round its own network. one out on the internet may not send us into ours:
+  // once a hop was answered from a public address, every hop to another origin after it has to be public too
+  let publicOnly = !!options.publicOnly;
   for (let hop = 0; ; hop += 1) {
     if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error(`${url.protocol} is not http`);
     const host = url.hostname.replace(/^\[|\]$/g, '');
-    if (net.isIP(host) && (policy(host) || (options.publicOnly && privateAddress(host)))) throw notAllowed(url.host);
+    if (net.isIP(host) && (policy(host) || (publicOnly && privateAddress(host)))) throw notAllowed(url.host);
 
-    const res = await once(url, headers, timeoutMs, maxBytes, !!options.stream, !!options.publicOnly, options.method, options.body,
+    const res = await once(url, headers, timeoutMs, maxBytes, !!options.stream, publicOnly, options.method, options.body,
       options.bodyStream, options.bodyLength);
     if (res.redirect === undefined) return respond(res, url);
     // a webhook that redirects gets told no, the body is never replayed somewhere else
@@ -318,6 +324,7 @@ async function request(input, options = {}) {
     const next = nextHop(url, res.redirect);
     if (next.error) throw new Error(next.error);
     if (!next.sameOrigin) headers = withoutCredentials(headers);
+    if (!next.sameOrigin && res.from && net.isIP(String(res.from).replace(/^::ffff:/, '')) && !privateAddress(res.from)) publicOnly = true;
     url = next.url;
   }
 }

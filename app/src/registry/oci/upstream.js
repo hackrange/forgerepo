@@ -137,6 +137,12 @@ function digestOf(res, body) {
   }
   return got;
 }
+// the type a manifest goes back out with is whatever the registry called it, and a registry can call it text/html.
+// a json flavor of application/ or nothing: nothing falls back to the document's own mediaType, then the default
+function manifestType(type) {
+  const t = String(type || '').trim().toLowerCase();
+  return /^application\/[a-z0-9.+-]*(json|prettyjws)$/.test(t) ? t : '';
+}
 
 // a kept manifest, only if its bytes still hash to the digest it is kept under
 function fromKept(row) {
@@ -152,7 +158,7 @@ function fromKept(row) {
   } catch (err) {
     return null;
   }
-  return { body, digest: row.digest, contentType: row.media_type || null, doc, upstream: row.upstream, moved: false, cached: true };
+  return { body, digest: row.digest, contentType: manifestType(row.media_type) || null, doc, upstream: row.upstream, moved: false, cached: true };
 }
 
 // what this box can answer without the registry. a tag only while its last check is recent enough, unless anyAge
@@ -208,7 +214,7 @@ async function getManifest(repository, reference) {
   const body = await res.arrayBuffer();
   if (!body || !body.length) throw httpError(502, `the ${up.name} registry answered with an empty manifest`);
   const digest = digestOf(res, body);
-  const contentType = String(headerOf(res, 'content-type') || '').split(';')[0].trim();
+  const contentType = manifestType(String(headerOf(res, 'content-type') || '').split(';')[0].trim());
   let doc;
   try {
     doc = JSON.parse(body.toString('utf8'));
@@ -220,7 +226,7 @@ async function getManifest(repository, reference) {
   if (ociName.isDigest(reference) && reference !== digest) {
     throw httpError(502, `the ${up.name} registry answered ${reference} with a different manifest`);
   }
-  await kept.put(repository, digest, contentType || doc.mediaType || '', body, up.name).catch((err) => {
+  await kept.put(repository, digest, contentType || manifestType(doc.mediaType) || '', body, up.name).catch((err) => {
     log.warn(`could not keep the manifest for ${repository}@${digest}`, err.message);
   });
   // a tag is a label somebody can move, so record where it points now and whether that changed

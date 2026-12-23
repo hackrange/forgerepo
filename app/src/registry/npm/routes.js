@@ -15,6 +15,8 @@ const { looksLikeNpmClient, refuse, openRequest } = require('./client');
 const { servePackument } = require('./packument');
 const { serveTarball } = require('./tarball');
 const publish = require('./publish');
+// a db hiccup before a handler's own try used to be a rejection nobody caught. now it is a 500 like anywhere else
+const { wrap } = require('../../lib/http');
 const auditRoutes = require('./audit');
 
 const router = express.Router();
@@ -46,7 +48,7 @@ async function identify(req, res, next) {
   next();
 }
 
-router.use(identify);
+router.use(wrap(identify));
 
 // ---------------------------------------------------------------- odds and ends
 
@@ -63,7 +65,7 @@ router.get('/-/whoami', (req, res) => {
 router.use(auditRoutes);
 
 // npm search, filtered to what people are actually allowed to install
-router.get('/-/v1/search', async (req, res) => {
+router.get('/-/v1/search', wrap(async (req, res) => {
   const text = String(req.query.text || '').slice(0, 200);
   const size = Math.min(parseInt(req.query.size, 10) || 20, 100);
   try {
@@ -82,9 +84,9 @@ router.get('/-/v1/search', async (req, res) => {
     record(req, { action: 'error', status: err.status || 502, reason: err.message });
     res.status(err.status || 502).json({ error: err.message });
   }
-});
+}));
 
-router.get('/-/package/:name/dist-tags', async (req, res) => {
+router.get('/-/package/:name/dist-tags', wrap(async (req, res) => {
   const name = decodeURIComponent(req.params.name);
   if (!upstream.validName(name)) return res.status(400).json({ error: 'that is not a valid package name' });
 
@@ -116,7 +118,7 @@ router.get('/-/package/:name/dist-tags', async (req, res) => {
     record(req, { package_name: name, action: 'error', status: err.status || 502, reason: err.message });
     res.status(err.status || 502).json({ error: err.message });
   }
-});
+}));
 
 // express's default advertised PUT,DELETE (only ever 405) and scanners wrote it up as WebDAV
 router.options('*', (req, res) => {
@@ -150,7 +152,7 @@ router.delete('*', (req, res) => {
 
 // ---------------------------------------------------------------- the main path
 
-router.get('*', async (req, res) => {
+router.get('*', wrap(async (req, res) => {
   // not secrecy. npm has packages called config.json, index.php, phpmyadmin... and
   // wordlist scanners report all of them as exposed files. saves someone an afternoon
   if (db.settings.getBool('npm_clients_only') && !looksLikeNpmClient(req)) {
@@ -174,6 +176,6 @@ router.get('*', async (req, res) => {
     return serveTarball(req, res, decoded.slice(0, marker), decoded.slice(marker + 3));
   }
   return servePackument(req, res, decoded);
-});
+}));
 
 module.exports = router;

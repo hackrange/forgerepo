@@ -24,7 +24,7 @@ function viewUsers(body) {
       var uname = h('input', { type: 'text', placeholder: 'jsmith' });
       var full = h('input', { type: 'text', placeholder: 'Jane Smith' });
       var email = h('input', { type: 'text', placeholder: 'optional' });
-      var pass = h('input', { type: 'password' });
+      var pass = h('input', { type: 'password', autocomplete: 'new-password' });
       var role = h('select', null, d.roles.map(function (r) {
         return h('option', { value: r, selected: r === 'developer' }, [r]);
       }));

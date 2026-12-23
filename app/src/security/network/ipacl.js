@@ -8,6 +8,8 @@ const log = require('../../logger');
 const allowlists = require('../../db/repositories/allowlists');
 const feedRows = require('../../db/repositories/acl-feeds');
 const breakglass = require('../../db/repositories/breakglass');
+// the one that shrugs at a bad % escape. a throw here turned the flat 404 into a 500
+const { parseCookies } = require('../auth/cookies');
 
 const GRANT_COOKIE = 'nr_bg';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -285,17 +287,6 @@ async function registryNetworkCount(exceptId) {
 }
 
 // ---------------------------------------------------------------- grants
-
-function parseCookies(header) {
-  const out = {};
-  if (!header) return out;
-  for (const part of String(header).split(';')) {
-    const idx = part.indexOf('=');
-    if (idx < 0) continue;
-    out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
-  }
-  return out;
-}
 
 // hashed like sessions, reading the table won't walk you past the allow list
 function grantKey(id) {

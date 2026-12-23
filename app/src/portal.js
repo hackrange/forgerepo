@@ -109,7 +109,7 @@ function portalPage(publicDir, { title = () => null, favicon = async () => null 
     const link = fav
       ? `<link rel="icon" type="${escapeHtml(fav.type)}" href="${base}/brand/favicon?v=${escapeHtml(fav.sha256.slice(0, 12))}">`
       : `<link rel="icon" type="image/svg+xml" href="${base}/icon.svg?v=${versions['icon.svg']}">`;
-    const page = shells[base].replace('{{title}}', () => escapeHtml(name)).replace('{{favicon}}', () => link);
+    const page = shells[base].replace(/\{\{(title|favicon)\}\}/g, (m, k) => (k === 'title' ? escapeHtml(name) : link));
     if (rendered.size >= 32) rendered.clear();
     rendered.set(key, page);
     return page;

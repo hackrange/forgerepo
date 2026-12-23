@@ -60,6 +60,11 @@ router.post(
   wrap(async (req, res) => {
     const kind = oneOf(req.body.kind, waiverRules.KINDS, null);
     if (!kind) fail(400, 'a waiver is for an advisory, a license or cooling off');
+    // each one lands in front of an approver. the people who decide them are not the worry
+    if (!auth.can(req.user, 'requests:decide')) {
+      const gate = await auth.rateLimit(`waiver:${req.user.id}`, 60, 60 * 60000);
+      if (!gate.ok) fail(429, 'that is a lot of waiver requests, wait a bit');
+    }
     const ecosystem = ruleEcosystem(req.body.ecosystem);
     const raw = required(req.body.package_name, 214, 'package name');
     let name;
